@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <title>BandoriOneStop · 邦多利一条龙</title>
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <header class="topbar">
+    <div>
+      <h1>BandoriOneStop</h1>
+      <p class="sub">MuMu 模拟器 3 · BanG Dream! 简中服 · 本地脚本控制台</p>
+    </div>
+    <div class="top-actions">
+      <span id="statusBadge" class="badge">未连接</span>
+      <button id="refreshAll" class="ghost">刷新状态</button>
+    </div>
+  </header>
+
+  <div class="layout">
+    <section class="col left">
+      <div class="card">
+        <h2>设备连接</h2>
+        <div class="row">
+          <select id="deviceSelect"></select>
+          <button id="connectBtn" class="primary">连接</button>
+        </div>
+        <p class="hint" id="adbInfo">正在读取 MuMu 实例…</p>
+      </div>
+
+      <div class="card">
+        <h2>任务</h2>
+        <div id="taskList" class="task-list"></div>
+        <div class="row options">
+          <label>打歌次数 <input id="playCount" type="number" value="3" min="1" max="10"></label>
+          <label>养成次数 <input id="upgradeCount" type="number" value="5" min="1" max="50"></label>
+          <label>剧情类型
+            <select id="storyType"><option value="主线剧情">主线</option><option value="活动剧情">活动</option></select>
+          </label>
+          <label>剧情步数 <input id="storyMax" type="number" value="300" min="10" max="2000"></label>
+          <label>清火上限 <input id="staminaMax" type="number" value="12" min="1" max="30"></label>
+        </div>
+        <div class="row controls">
+          <label class="check"><input id="dryRun" type="checkbox" checked> 干跑模式（只识别不点击）</label>
+          <button id="startBtn" class="primary">开始任务</button>
+          <button id="stopBtn" class="danger" disabled>停止</button>
+        </div>
+        <p class="warn">第一次务必先干跑。确认日志里的点击序列正确后，再取消干跑。</p>
+      </div>
+
+      <div class="card">
+        <h2>识别参数</h2>
+        <div class="row">
+          <label>匹配阈值 <input id="threshold" type="number" value="0.85" min="0.6" max="0.98" step="0.01"></label>
+          <label>步骤间隔(ms) <input id="interval" type="number" value="250" min="0" max="2000" step="50"></label>
+        </div>
+      </div>
+    </section>
+
+    <section class="col right">
+      <div class="card">
+        <div class="card-head">
+          <h2>实时画面 / 模板采集</h2>
+          <div class="row compact">
+            <label class="check"><input id="autoRefresh" type="checkbox"> 自动刷新</label>
+            <button id="refreshShot" class="ghost">刷新截图</button>
+          </div>
+        </div>
+        <p class="hint">在画面上按住鼠标拖出一个按钮区域，松开后命名保存。点击画面则手动点击该坐标。</p>
+        <div class="shot-stage" id="shotStage">
+          <img id="shot" alt="模拟器实时画面" src="/api/screenshot">
+          <div id="selBox" class="sel-box"></div>
+        </div>
+        <p class="hint" id="coordInfo">—</p>
+      </div>
+
+      <div class="card">
+        <div class="card-head">
+          <h2>模板清单</h2>
+          <span class="hint" id="tplCounter"></span>
+        </div>
+        <div id="templateList" class="template-list"></div>
+      </div>
+
+      <div class="card">
+        <h2>运行日志</h2>
+        <div id="logBox" class="log-box"></div>
+      </div>
+    </section>
+  </div>
+
+  <div id="modal" class="modal hidden">
+    <div class="modal-body">
+      <h3>保存模板</h3>
+      <p class="hint" id="cropInfo"></p>
+      <input id="tplName" list="tplNames" placeholder="输入模板名，例如：下一步">
+      <datalist id="tplNames"></datalist>
+      <div class="row end">
+        <button id="cancelTpl" class="ghost">取消</button>
+        <button id="saveTpl" class="primary">保存</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,26 @@
+# Python 缓存
+__pycache__/
+*.py[cod]
+*.log
+
+# 本机配置（ADB 地址、主题等）
+config.json
+
+# 旧引擎残留 / 调试产物
+maa/
+maa_option/
+on_error/
+tmp/
+debug.log
+
+# 打包中间产物与旧版成品
+build/
+build_*/
+dist/
+dist_*/
+*.spec.bak
+
+# 编辑器/系统文件
+.DS_Store
+Thumbs.db
+desktop.ini
