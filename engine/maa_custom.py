@@ -142,7 +142,7 @@ class GotoHome(_Base):
     """
 
     CLOSE_ORDER = [
-        "剧情菜单", "跳过确认", "跳过",
+        "返回", "剧情菜单", "跳过确认", "跳过",
         "确定弹窗", "确定弹窗OK", "确定弹窗2", "关闭",
         "结算确定", "下一步2", "下一步",
     ]
@@ -156,6 +156,8 @@ class GotoHome(_Base):
 
         time.sleep(1.2)  # 结算动画没走完时截图容易误判
         blocked: dict[str, int] = {}
+        click_count: dict[str, int] = {}
+        hard_blocked: set[str] = set()
         prev_clicked = None
         prev_sig = ""
         blind = 0
@@ -172,7 +174,7 @@ class GotoHome(_Base):
                     blocked[prev_clicked] = blocked.get(prev_clicked, 0) + 1
                     if blocked[prev_clicked] == 2:
                         self.say("warn", f"返回主页：{prev_clicked} 点击无效，改用其他方式")
-                else:
+                elif prev_clicked not in hard_blocked:
                     blocked[prev_clicked] = 0
                 prev_clicked = None
 
@@ -192,9 +194,22 @@ class GotoHome(_Base):
                 blind = 0
                 continue
 
+            # 这两个 Unity 弹窗点按钮没用，只能按返回键；点「关闭」还会反复弹。
+            back_popup = next(
+                (n for n in ("付费星石不足弹窗", "体力回复弹窗", "故事播放弹窗") if self.find(screen, n)[0]),
+                None,
+            )
+            if back_popup:
+                self.say("info", f"返回主页：{back_popup}，按返回键")
+                context.tasker.controller.post_press_key(4).wait()
+                time.sleep(0.8)
+                blind = 0
+                prev_clicked = None
+                continue
+
             picked = None
             for name in self.CLOSE_ORDER:
-                if blocked.get(name, 0) >= 2:
+                if name in hard_blocked or blocked.get(name, 0) >= 2:
                     continue
                 score, pos = self.find(screen, name)
                 if score >= close_th:
@@ -206,6 +221,10 @@ class GotoHome(_Base):
                 blind = 0
                 self.say("info", f"返回主页：点 {name} ({x:.0f},{y:.0f}) {score:.2f}")
                 click(context, x, y)
+                click_count[name] = click_count.get(name, 0) + 1
+                if click_count[name] >= 3:
+                    hard_blocked.add(name)
+                    self.say("warn", f"返回主页：{name} 连点 {click_count[name]} 次无进展，停用")
                 prev_clicked = name
                 prev_sig = sig
             else:
@@ -235,6 +254,27 @@ class GotoHome(_Base):
 
         self.say("error", f"尝试 {max_i} 次仍未回到主页")
         return False
+
+
+# ---------------- 按返回键 ----------------
+class PressBack(_Base):
+    """某些 Unity 弹窗点按钮无效，只能按系统返回键。"""
+
+    DEFAULT = ["付费星石不足弹窗"]
+
+    def run(self, context, argv) -> bool:
+        param = self.setup(argv)
+        names = param.get("templates", self.DEFAULT)
+        max_n = int(param.get("max", 4))
+        for _ in range(max_n):
+            screen = grab(context)
+            hit = next((n for n in names if self.find(screen, n)[0]), None)
+            if not hit:
+                break
+            self.say("info", f"按返回键关闭 {hit}")
+            context.tasker.controller.post_press_key(4).wait()
+            time.sleep(0.8)
+        return True
 
 
 # ---------------- 清弹窗 ----------------
@@ -457,6 +497,13 @@ class GachaRound(_Base):
         skip_timeout = float(param.get("skip_timeout", 30))
         popup_timeout = float(param.get("popup_timeout", 20))
         next_timeout = float(param.get("next_timeout", 6))
+
+        # 今日免费次数已用完时，直接结束这一轮，不傻等动画和弹窗超时
+        screen = grab(context)
+        for name in param.get("stop_templates", []):
+            if self.find(screen, name)[0]:
+                self.say("info", f"{name} 命中，今日免费次数已用完")
+                return True
 
         time.sleep(1.2)
         skipped = 0

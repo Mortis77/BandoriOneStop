@@ -189,6 +189,7 @@ class MaaEngine:
         for name, impl in (
             ("goto_home", mc.GotoHome()),
             ("close_popups", mc.ClosePopups()),
+            ("press_back", mc.PressBack()),
             ("wait_live_end", mc.WaitLiveEnd()),
             ("repeat_tap", mc.RepeatTap()),
             ("scroll_find", mc.ScrollFind()),

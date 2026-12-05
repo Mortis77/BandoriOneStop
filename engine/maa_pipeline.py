@@ -247,18 +247,24 @@ def build(task_id: str, options: dict, cfg: dict) -> tuple[str, dict]:
         c = Chain("gacha", cfg)
         _home(c)
         c.tap_until("entry", "招募", ["交换所"], timeout=16, threshold=0.78)
+        # 进招募页默认选中付费池，会弹「付费星石不足」；点按钮无效，按返回键关
+        c.custom("dismiss", "press_back",
+                 {"templates": ["付费星石不足弹窗"], "max": 4}, timeout=30000)
         c.custom("scroll", "scroll_find",
                  {"template": "免费招募入口", "max": 12,
                   "swipe": [110, 720, 110, 250, 450]}, timeout=90000)
-        c.tap_until("label", "免费招募入口", ["免费招募"], timeout=12)
-        c.tap_until("pull", "免费招募", ["招募确认"], timeout=14)
-        c.tap_until("confirm", "招募确认",
-                    ["抽卡SKIP右上角", "抽卡跳过动画", "抽卡跳过"], timeout=22)
+        c.tap_until("label", "免费招募入口", ["免费招募", "免费招募已用完"], timeout=12)
+        c.custom("gate", "wait_for",
+                 {"templates": ["免费招募", "免费招募已用完"], "timeout": 15}, timeout=20000)
+        # 今日次数用完时按钮消失，这两步跳过，后面的轮次会直接识别「剩余0回」退出
+        c.tap("pull", "免费招募", timeout=10, optional=True, post=500)
+        c.tap("confirm", "招募确认", timeout=10, optional=True, post=500)
         for i in range(1, 4):
             c.custom(f"round{i}", "gacha_round",
                      {"skip_templates": ["抽卡跳过动画", "抽卡SKIP右上角", "抽卡跳过"],
                       "popup_templates": ["确定弹窗OK", "确定弹窗2", "确定弹窗"],
                       "next_templates": ["再次招募", "招募确认"],
+                      "stop_templates": ["免费招募已用完"],
                       "rounds": 16, "skip_timeout": 30, "popup_timeout": 20,
                       "next_timeout": 6, "threshold": 0.95}, timeout=120000)
         c.tap("close", "结果确定", timeout=5, optional=True)
@@ -270,8 +276,10 @@ def build(task_id: str, options: dict, cfg: dict) -> tuple[str, dict]:
         c = Chain("up", cfg)
         _home(c)
         c.tap("member", "成员", timeout=12)
-        c.tap("practice", "练习", timeout=12)
-        c.tap("tab", "练习标签", timeout=12)
+        # 乐队页右上「培养」磁贴位置固定，模板会和剧情入口混淆
+        c.point("practice", 1320, 270, post=6000)
+        # 左侧「练习」标签位置固定，颜色随选中状态变化，别靠模板
+        c.point("tab", 100, 300, post=700)
         for i in range(max(1, min(n, 10))):
             k = f"u{i}"
             c.tap(f"{k}_obj", "练习对象", timeout=10)
@@ -286,7 +294,8 @@ def build(task_id: str, options: dict, cfg: dict) -> tuple[str, dict]:
         kind = str(options.get("story_type", "主线剧情"))
         c = Chain("story", cfg)
         _home(c)
-        c.tap("entry", "剧情入口", timeout=12)
+        # 底部「故事」图标位置固定；模板会跟演出图标混淆，直接按坐标进
+        c.point("entry", 1220, 830, post=900)
         c.tap("type", kind, timeout=12)
         c.tap("pink", "粉色确定", timeout=8, optional=True)
         c.tap("read", "阅读", timeout=12)
