@@ -67,17 +67,23 @@ def find_best(screen: np.ndarray, template: np.ndarray):
     return match_score(screen, template)
 
 
-def is_in_live(screen: np.ndarray) -> bool:
+def is_in_live(screen: np.ndarray, pause_tpl=None) -> bool:
     """判断是不是在打歌画面。
 
     打歌时背景是纯黑，中间只有轨道，亮度极低；主页/弹窗都远高于这个值。
-    靠模板判断不可行——「主页」模板在打歌画面上能命中 0.89。
+    但生日剧情对话同样是黑底白字，光看亮度会误判成演出中，导致 goto_home
+    一直死等。所以暗画面必须用右上角「暂停按钮」二次确认。
     """
     if screen is None or screen.size == 0:
         return False
     h, w = screen.shape[:2]
     mid = screen[int(h * 0.15):int(h * 0.85), int(w * 0.30):int(w * 0.70)]
-    return float(mid.mean()) < 70.0
+    if float(mid.mean()) >= 70.0:
+        return False
+    if pause_tpl is None:
+        return True
+    score, _ = match_score(screen, pause_tpl)
+    return score >= 0.75
 
 
 def click(ctx, x, y):
@@ -142,8 +148,9 @@ class GotoHome(_Base):
     """
 
     CLOSE_ORDER = [
+        "抽卡跳过", "抽卡SKIP右上角",
         "返回", "剧情菜单", "跳过确认", "跳过",
-        "确定弹窗", "确定弹窗OK", "确定弹窗2", "关闭",
+        "招募结果确定", "确定弹窗", "确定弹窗OK", "确定弹窗2", "关闭",
         "结算确定", "下一步2", "下一步",
     ]
 
@@ -182,12 +189,24 @@ class GotoHome(_Base):
                 tpl = self.template(a)
                 if tpl is None:
                     continue
-                score, _ = find_best(screen, tpl)
-                if score >= anchor_th:
-                    self.say("info", f"已回到主页（第 {i} 次检查，{a}={score:.2f}）")
-                    return True
+                score, pos = find_best(screen, tpl)
+                # 主页的「演出」在底部导航栏（y≈810）。城市地图上有同样式的
+                # CIRCLE 图标（y≈400），只靠模板分数会误判，必须看位置。
+                if score >= anchor_th and pos and pos[1] > screen.shape[0] * 0.72:
+                    # 奖励结算后游戏会延迟跳到城市地图，刚看到主页就返回会被
+                    # 随后的跳转打回地图。等 2.5 秒复核一次，稳定才算数。
+                    time.sleep(2.5)
+                    screen2 = grab(context)
+                    score2, pos2 = find_best(screen2, tpl) if screen2 is not None else (0.0, None)
+                    if score2 >= anchor_th and pos2 and pos2[1] > screen2.shape[0] * 0.72:
+                        self.say("info", f"已回到主页（第 {i} 次检查，{a}={score2:.2f} @y={pos2[1]:.0f}）")
+                        return True
+                    self.say("info", f"主页疑似闪现（{a}={score:.2f}），页面又变了，继续收敛")
+                    screen = screen2
+                    sig = screen_sig(screen)
+                    continue
 
-            if is_in_live(screen) or self.find(screen, "暂停按钮")[0]:
+            if is_in_live(screen, self.template("暂停按钮")) or self.find(screen, "暂停按钮")[0]:
                 self.say("info", "演出进行中，等待结束（不按返回键）")
                 prev_clicked = None
                 time.sleep(4.0)
@@ -241,7 +260,7 @@ class GotoHome(_Base):
                     self.say("info", "返回主页：走菜单 → 主页")
                     tap_direct(context, 1520, 52)   # 右上角菜单
                     time.sleep(0.9)
-                    tap_direct(context, 310, 212)   # 菜单里的「主页」
+                    tap_direct(context, 390, 305)   # 菜单里的「主页」
                     time.sleep(1.4)
                     continue
                 back_n += 1
