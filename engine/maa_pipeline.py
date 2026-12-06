@@ -176,7 +176,7 @@ class Chain:
 # ---------------- 各任务 ----------------
 def _home(chain: Chain, max_rounds=60):
     chain.custom("home", "goto_home",
-                 {"max": max_rounds, "anchors": ["主页", "演出"],
+                 {"max": max_rounds, "anchors": ["演出"],
                   "anchor_threshold": 0.80, "close_threshold": 0.90},
                  timeout=180000)
     return chain
@@ -190,7 +190,10 @@ def _play_round(chain: Chain, idx: int):
     chain.custom(f"{k}_tutorial", "close_popups",
                  {"templates": ["关闭", "确定弹窗OK", "确定弹窗2"], "rounds": 4},
                  timeout=30000)
-    chain.tap_until(f"{k}_free", "自由演出", ["选曲确定"], timeout=18)
+    chain.tap_until(f"{k}_free", "自由演出", ["选曲确定"], timeout=45)
+    # 选曲页默认可能停在「3D演出」分类，那类曲目没有自动演出开关，会卡在观看模式。
+    # 点左侧「所有」切回普通曲目。
+    chain.point(f"{k}_all", 100, 140, post=1200)
     # 选曲页也可能弹教学框（排练功能引导）
     chain.custom(f"{k}_tutorial2", "close_popups",
                  {"templates": ["关闭", "确定弹窗OK", "确定弹窗2"], "rounds": 4},
@@ -211,7 +214,7 @@ def _play_round(chain: Chain, idx: int):
     chain.custom(f"{k}_after", "close_popups",
                  {"templates": ["剧情菜单", "跳过", "跳过确认"], "rounds": 4, "wait_limit": 25}, timeout=45000)
     chain.custom(f"{k}_home", "goto_home",
-                 {"max": 30, "anchors": ["主页", "演出"],
+                 {"max": 30, "anchors": ["演出"],
                   "anchor_threshold": 0.80, "close_threshold": 0.90},
                  timeout=120000)
     return chain
@@ -276,17 +279,19 @@ def build(task_id: str, options: dict, cfg: dict) -> tuple[str, dict]:
         c = Chain("up", cfg)
         _home(c)
         c.tap("member", "成员", timeout=12)
-        # 乐队页右上「培养」磁贴位置固定，模板会和剧情入口混淆
-        c.point("practice", 1320, 270, post=6000)
-        # 左侧「练习」标签位置固定，颜色随选中状态变化，别靠模板
-        c.point("tab", 100, 300, post=700)
+        # 乐队页右上「培养」磁贴：模板点击 + 重试抵御 Unity 吞点击
+        c.tap("practice", "培养", timeout=12)
+        c.sleep("practice_wait", 3000)
+        # 培养页默认停在「成员一览」，点左侧第二项「练习」
+        c.point("tab", 160, 390, post=1200)
         for i in range(max(1, min(n, 10))):
             k = f"u{i}"
             c.tap(f"{k}_obj", "练习对象", timeout=10)
             c.tap(f"{k}_mat", "推荐素材", timeout=10)
-            c.tap(f"{k}_ok", "升级确认", timeout=8)
+            c.point(f"{k}_ok", 1335, 795, post=1000)
+            c.tap(f"{k}_train", "特训确认按钮", timeout=10, post=1000)
             c.custom(f"{k}_pop", "close_popups",
-                     {"templates": ["特训取消", "确定弹窗"], "rounds": 4}, timeout=30000)
+                     {"templates": ["确定弹窗", "确定弹窗OK"], "rounds": 4}, timeout=30000)
             c.point(f"{k}_back", 50, 45, post=600)
         return c.name("home"), c.build()
 
