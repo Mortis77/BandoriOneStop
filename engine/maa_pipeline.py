@@ -240,7 +240,8 @@ def build(task_id: str, options: dict, cfg: dict) -> tuple[str, dict]:
         c.tap("claim", "一键领取", timeout=8, optional=True)
         c.custom("pop1", "close_popups", {"templates": ["确定弹窗", "确定弹窗OK"], "rounds": 6})
         c.point("back", 50, 45, post=700)
-        c.tap("task", "任务", timeout=12)
+        # 活动期间主页可能是「商店街」场景，没有任务入口；找不到就跳过，不算失败
+        c.tap("task", "任务", timeout=12, optional=True)
         # 「全部领取」有奖励时是彩色、领完变灰，模板匹配不可靠，直接按固定坐标点
         c.point("claim2", 1462, 204, post=700)
         c.custom("pop2", "close_popups", {"templates": ["确定弹窗", "确定弹窗OK"], "rounds": 6})
@@ -249,7 +250,7 @@ def build(task_id: str, options: dict, cfg: dict) -> tuple[str, dict]:
     if task_id == "free_gacha":
         c = Chain("gacha", cfg)
         _home(c)
-        c.tap_until("entry", "招募", ["交换所"], timeout=16, threshold=0.78)
+        c.tap_until("entry", "招募", ["交换所"], timeout=16, threshold=0.72)
         # 进招募页默认选中付费池，会弹「付费星石不足」；点按钮无效，按返回键关
         c.custom("dismiss", "press_back",
                  {"templates": ["付费星石不足弹窗"], "max": 4}, timeout=30000)
@@ -286,8 +287,10 @@ def build(task_id: str, options: dict, cfg: dict) -> tuple[str, dict]:
         c.point("tab", 160, 390, post=1200)
         for i in range(max(1, min(n, 10))):
             k = f"u{i}"
-            c.tap(f"{k}_obj", "练习对象", timeout=10)
-            c.tap(f"{k}_mat", "推荐素材", timeout=10)
+            # 练习页第一张角色卡位置固定，模板会因卡片排序变化而失配
+            c.point(f"{k}_obj", 495, 355, post=1800)
+            # 升级页「推荐」按钮位置固定（模板随按钮文字变化不可靠）
+            c.point(f"{k}_mat", 1050, 795, post=1500)
             c.point(f"{k}_ok", 1335, 795, post=1000)
             c.tap(f"{k}_train", "特训确认按钮", timeout=10, post=1000)
             c.custom(f"{k}_pop", "close_popups",

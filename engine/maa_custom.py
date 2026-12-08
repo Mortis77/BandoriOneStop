@@ -347,6 +347,23 @@ class WaitLiveEnd(_Base):
 
         while time.time() < deadline:
             screen = grab(context)
+            # 生命值耗尽会弹「演出失败」，不处理会一直等到超时
+            score, pos = self.find(screen, "演出失败退出", threshold=0.80)
+            if score:
+                self.say("warn", f"演出失败（生命值耗尽），退出  ({pos[0]:.0f},{pos[1]:.0f})  {score:.2f}")
+                context.tasker.controller.post_click(int(pos[0]), int(pos[1])).wait()
+                time.sleep(1.5)
+                for _ in range(6):
+                    s2 = grab(context)
+                    ok2, p2 = self.find(s2, "退出确认", threshold=0.80)
+                    if ok2:
+                        self.say("tap", f"退出确认  ({p2[0]:.0f},{p2[1]:.0f})  {ok2:.2f}")
+                        context.tasker.controller.post_click(int(p2[0]), int(p2[1])).wait()
+                        time.sleep(2)
+                        break
+                    time.sleep(1.0)
+                self.say("info", "本轮演出作废，返回等待主页")
+                return True
             for name in targets:
                 score, _ = self.find(screen, name)
                 if score:
