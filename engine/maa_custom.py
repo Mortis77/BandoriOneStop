@@ -67,15 +67,23 @@ def find_best(screen: np.ndarray, template: np.ndarray):
     return match_score(screen, template)
 
 
-def is_in_live(screen: np.ndarray, pause_tpl=None) -> bool:
+def is_in_live(screen: np.ndarray, pause_tpl=None, skip_tpl=None) -> bool:
     """判断是不是在打歌画面。
 
     打歌时背景是纯黑，中间只有轨道，亮度极低；主页/弹窗都远高于这个值。
     但生日剧情对话同样是黑底白字，光看亮度会误判成演出中，导致 goto_home
     一直死等。所以暗画面必须用右上角「暂停按钮」二次确认。
+
+    演出结束后的剧情页（深色舞台背景 + 立绘）也会骗过亮度判断，而且顶部
+    工具栏上的「跳过」和演出里的暂停按钮位置接近。这类页面只要命中「跳过」
+    就能确定不是打歌中，直接否决。
     """
     if screen is None or screen.size == 0:
         return False
+    if skip_tpl is not None:
+        skip_score, _ = match_score(screen, skip_tpl)
+        if skip_score >= 0.85:
+            return False
     h, w = screen.shape[:2]
     mid = screen[int(h * 0.15):int(h * 0.85), int(w * 0.30):int(w * 0.70)]
     if float(mid.mean()) >= 70.0:
@@ -130,12 +138,13 @@ class _Base(CustomAction):
             except Exception:
                 pass
 
-    def find(self, screen, name):
+    def find(self, screen, name, threshold=None):
         tpl = self.template(name)
         if tpl is None:
             return 0.0, None
         score, pos = find_best(screen, tpl)
-        return (score, pos) if score >= self.threshold else (0.0, None)
+        th = self.threshold if threshold is None else float(threshold)
+        return (score, pos) if score >= th else (0.0, None)
 
 
 # ---------------- 返回主页 ----------------
@@ -206,7 +215,7 @@ class GotoHome(_Base):
                     sig = screen_sig(screen)
                     continue
 
-            if is_in_live(screen, self.template("暂停按钮")) or self.find(screen, "暂停按钮")[0]:
+            if is_in_live(screen, self.template("暂停按钮"), self.template("跳过")) or self.find(screen, "暂停按钮")[0]:
                 self.say("info", "演出进行中，等待结束（不按返回键）")
                 prev_clicked = None
                 time.sleep(4.0)
