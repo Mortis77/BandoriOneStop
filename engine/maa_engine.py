@@ -260,6 +260,32 @@ class MaaEngine:
             self.current_task = ""
             self.current_step = ""
             self.log("info", "全部任务结束")
+            # 只在真正跑完（非干跑、无错误、用户没按停止）时收掉实例3。
+            # 只动 index 3，实例1/2/4 一概不碰。
+            if (not self.dry_run and not self.error and not self._stop_flag
+                    and self.config.get("auto_close_instance3", True)):
+                self._close_mumu_instance3()
+
+    def _close_mumu_instance3(self):
+        """任务结束后关闭 MuMu 实例3。管理器路径取自配置，找不到就只记日志。"""
+        import subprocess
+
+        manager = Path(str(self.config.get("manager_path") or ""))
+        if not manager.is_file():
+            self.log("warn", f"未找到 MuMuManager，跳过自动关模拟器: {manager}")
+            return
+        try:
+            proc = subprocess.run(
+                [str(manager), "control", "-v", "3", "shutdown"],
+                capture_output=True, timeout=30,
+            )
+            if proc.returncode == 0:
+                self.log("info", "任务完成，已自动关闭模拟器实例3")
+            else:
+                detail = (proc.stderr or proc.stdout).decode("utf-8", "replace").strip()[:160]
+                self.log("warn", f"关闭实例3失败: {detail}")
+        except Exception as exc:
+            self.log("warn", f"关闭实例3失败: {type(exc).__name__}: {exc}")
 
     def _dry(self, task_id, options):
         """干跑：只生成 pipeline 并逐节点校验，不连设备。"""
