@@ -428,12 +428,18 @@ class TapUntil(_Base):
         param = self.setup(argv)
         template = param.get("template", "")
         until = param.get("until", [])
+        until_absent = param.get("until_absent", [])
         timeout = float(param.get("timeout", 20))
         deadline = time.time() + timeout
         clicked = 0
 
         while time.time() < deadline:
             screen = grab(context)
+            # 有些按钮点完就整页切换（如「演出开始」进打歌），没有稳定的
+            # 新页面锚点可等。这类步骤改判「原按钮消失」，顺带兜住 Unity 吞点击。
+            if until_absent and all(not self.find(screen, n)[0] for n in until_absent):
+                self.say("info", f"页面已离开: {until_absent}")
+                return True
             for name in until:
                 score, _ = self.find(screen, name)
                 if score:

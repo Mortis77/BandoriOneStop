@@ -45,11 +45,13 @@ class Chain:
                              param=param or {}, timeout=timeout, optional=False))
         return self
 
-    def tap_until(self, key, template, until, timeout=20, threshold=None):
+    def tap_until(self, key, template, until, timeout=20, threshold=None, until_absent=None):
         """点某个按钮，直到目标页面出现；比裸 tap 更能扛切页时的吞点击。"""
         param = {"template": template, "until": until, "timeout": timeout}
         if threshold is not None:
             param["threshold"] = threshold
+        if until_absent:
+            param["until_absent"] = until_absent
         self.seq.append(dict(key=key, kind="custom", action="tap_until",
                              param=param, timeout=int((timeout + 5) * 1000),
                              optional=False))
@@ -203,7 +205,10 @@ def _play_round(chain: Chain, idx: int):
     chain.tap(f"{k}_auto", "自动演出开关", timeout=8, optional=True)
     chain.hold(f"{k}_ready", "自动演出已开", timeout=15, optional=True)
     # 开始后就进入 3D 演出，画面变暗且暂停按钮不一定常驻，这里不能等锚点
-    chain.tap(f"{k}_start", "演出开始", timeout=20)
+    # 这里最容易吞点击：点完没进演出会白等 600s。改成反复点直到「演出开始」
+    # 按钮从画面上消失，才算真的开演。
+    chain.tap_until(f"{k}_start", "演出开始", [], timeout=25,
+                    until_absent=["演出开始"])
     chain.custom(f"{k}_wait", "wait_live_end",
                  {"until": ["演出结算", "下一步"], "timeout": 600,
                   "warmup": 25, "interval": 5.0}, timeout=660000)
@@ -250,7 +255,9 @@ def build(task_id: str, options: dict, cfg: dict) -> tuple[str, dict]:
     if task_id == "free_gacha":
         c = Chain("gacha", cfg)
         _home(c)
-        c.tap_until("entry", "招募", ["交换所"], timeout=16, threshold=0.72)
+        # 活动期招募页默认落在限定池，不再显示「交换所」，改用左下角常驻的
+        # 「招募详情」按钮判定已进入招募页。
+        c.tap_until("entry", "招募", ["交换所", "招募详情"], timeout=16, threshold=0.72)
         # 进招募页默认选中付费池，会弹「付费星石不足」；点按钮无效，按返回键关
         c.custom("dismiss", "press_back",
                  {"templates": ["付费星石不足弹窗"], "max": 4}, timeout=30000)
